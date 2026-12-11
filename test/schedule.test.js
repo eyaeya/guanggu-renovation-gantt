@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartDate, chartDay, dateStamp, dayKey, isoWeek, workCalendar } from '../src/calendar.js';
+import { chartDate, chartDay, dateStamp, dayKey, workCalendar } from '../src/calendar.js';
+import { applyAdjustment, displayDate, effortTotals } from '../src/adjustment.js';
 import { seal, unseal } from '../src/crypto.js';
 import { compileSchedule } from '../src/schedule.js';
 import { validateSnapshot } from '../src/snapshot.js';
@@ -41,12 +42,11 @@ const plan = {
   criticalSlack: 0,
 };
 
-test('Shanghai dates and ISO weeks cross New Year correctly', () => {
+test('Shanghai dates use slash formatting across New Year', () => {
   const dateInChina = date('2027-01-01', 1);
   assert.equal(dayKey(dateInChina), '2027-01-01');
   assert.equal(chartDay(chartDate(dateInChina)), '2027-01-01');
-  assert.equal(isoWeek(chartDate(dateInChina)), 53);
-  assert.equal(isoWeek(chartDate(date('2027-01-04', 8))), 1);
+  assert.equal(displayDate(dateInChina), '2027/01/01');
 });
 
 test('work calendar distinguishes a working Sunday, weekday closure and lunch break', () => {
@@ -73,6 +73,29 @@ test('resizing and moving tasks reflow group dependencies and milestone dates', 
   assert.throws(() => engine.apply(new Map([[3, { day: '2027-01-16' }]])), /项目休息日/);
   assert.throws(() => engine.apply(new Map([[1, { duration: 57600 }]])), /已锁定/);
   assert.equal(engine.apply(new Map()), engine.baseline);
+});
+
+test('direct date and effort edits share the scheduling engine and keep the other edge during resize', () => {
+  const engine = compileSchedule(plan);
+  const longer = applyAdjustment(plan, engine, new Map(), engine.baseline, { id: 3, field: 'end', value: '2027/01/17' });
+  assert.equal(longer.updated.get(3).start, first.start);
+  assert.equal(longer.updated.get(3).end, date('2027-01-17', 18));
+  assert.equal(longer.updated.get(5).end, date('2027-01-18', 18));
+  assert.equal(effortTotals(plan, engine, longer.updated).get(3), 57600);
+  assert.equal(effortTotals(plan, engine, longer.updated).get(2), 57600);
+
+  const left = applyAdjustment(plan, engine, longer.candidate, longer.updated, { id: 3, field: 'start', value: '2027/01/17' });
+  assert.equal(left.updated.get(3).start, date('2027-01-17', 8));
+  assert.equal(left.updated.get(3).end, longer.updated.get(3).end);
+
+  const moved = applyAdjustment(plan, engine, new Map(), engine.baseline, { id: 3, field: 'move', value: '2027/01/17' });
+  assert.equal(moved.updated.get(3).end, date('2027-01-17', 18));
+  assert.equal(effortTotals(plan, engine, moved.updated).get(3), 28800);
+
+  const effort = applyAdjustment(plan, engine, new Map(), engine.baseline, { id: 3, field: 'effort', value: '2' });
+  assert.deepEqual(effort.updated.get(3), longer.updated.get(3));
+  assert.throws(() => applyAdjustment(plan, engine, new Map(), engine.baseline,
+    { id: 3, field: 'end', value: '2027/01/16' }), /项目休息日/);
 });
 
 test('critical path follows group edges for both the project and the chosen milestone', () => {

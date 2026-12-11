@@ -28,7 +28,10 @@
           <h1>光谷润府施工计划</h1>
           <p id="plan-meta" class="plan-meta"></p>
         </div>
-        <button id="simulation-toggle" type="button" class="primary" aria-expanded="false" aria-controls="simulation">试排</button>
+        <div class="trial-controls">
+          <p id="simulation-status" class="simulation-status" role="status" aria-live="polite"></p>
+          <button id="reset" type="button" disabled>恢复原计划</button>
+        </div>
       </header>
       <section class="schedule" aria-label="施工甘特图">
         <div class="toolbar">
@@ -38,28 +41,17 @@
           </div>
           <div class="chart-controls">
             <div class="calendar-legend">
-              <span><i class="swatch weekend-swatch"></i>周末静音施工</span>
+              <span><i class="swatch weekend-swatch"></i>周末</span>
               <span><i class="swatch timeoff-swatch"></i>停工</span>
             </div>
             <div class="control-group" aria-label="时间轴缩放">
               <button type="button" id="zoom-out" aria-label="缩小时间轴" title="缩小时间轴">−</button>
+              <output id="zoom-scale" aria-label="当前时间刻度">日</output>
               <button type="button" id="zoom-in" aria-label="放大时间轴" title="放大时间轴">+</button>
             </div>
             <button type="button" id="today">今天</button>
           </div>
         </div>
-        <section id="simulation" class="simulation" aria-label="临时试排" hidden>
-          <form id="simulation-form">
-            <label class="task-selector">任务<select id="simulation-task" required></select></label>
-            <label><span id="simulation-day-label">开始日期</span><input type="date" id="simulation-day"></label>
-            <label id="simulation-duration-field">工期（天）<input type="number" id="simulation-duration" inputmode="decimal" min="0.001" step="any"></label>
-            <div class="simulation-actions">
-              <button type="submit" class="primary" id="apply-edit">应用试排</button>
-              <button type="button" id="reset">恢复原计划</button>
-            </div>
-          </form>
-          <p id="simulation-status" class="simulation-status" role="status" aria-live="polite"></p>
-        </section>
         <div id="gantt"></div>
       </section>
     </main>

@@ -124,7 +124,11 @@ export function compileSchedule(plan) {
       const minimumStart = minimum(task, duration, dates);
       let start = task.start;
       if (isLocked(task) || task.done > 0) {
-        if (edit?.day && edit.day !== dayKey(start)) conflict('已开工，开始日期固定');
+        if ((edit?.day && edit.day !== dayKey(start)) ||
+          (edit?.start !== undefined && edit.start !== start)) conflict('已开工，开始日期固定');
+      } else if (edit?.start !== undefined) {
+        if (!hasDate(edit.start) || edit.start < minimumStart) conflict('受前置任务或计划日期约束，无法排到所选日期');
+        start = edit.start;
       } else if (edit?.day) {
         const midnight = dateStamp(edit.day);
         const originalClock = task.start - dateStamp(dayKey(task.start));

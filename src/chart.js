@@ -6,10 +6,16 @@ import { Gantt } from '@bryntum/gantt-community';
 import LocaleManager from '@bryntum/core-community/lib/Core/localization/LocaleManager.js';
 
 import '@bryntum/gantt-community/lib/Gantt/localization/ZhCn.js';
-import { chartDate, chartDay, dateStamp, dayKey, isoWeek } from './calendar.js';
+import { chartDate, chartDay, dateStamp } from './calendar.js';
+import { canAdjust, displayDate, effortTotals } from './adjustment.js';
+import { attachBarResize, attachInlineEditing } from './chart-interactions.js';
 import { DEPENDENCY_TYPES } from './snapshot.js';
 
-const tickWidths = [38, 52, 74, 104, 146, 202];
+const zoomLevels = [
+  { unit: 'month', width: 98, name: '月' },
+  { unit: 'week', width: 120, name: '周' },
+  ...[37, 52, 74, 104, 146, 202].map(width => ({ unit: 'day', width, name: '日' })),
+];
 const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
 const formatNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 const select = selector => document.querySelector(selector);
@@ -117,15 +123,30 @@ function titleColumnWidth(plan, lookup) {
   })));
 }
 
-function columns(plan, lookup, getDates) {
+function columns(plan, engine, getDates, getEfforts) {
+  const lookup = engine.byId;
+
+  function editable(task, field, text, value, label) {
+    if (!canAdjust(engine, task, field)) return text;
+    return {
+      tag: 'button', type: 'button', className: 'inline-value', text,
+      title: '修改' + label + '（临时试排）',
+      'aria-label': '修改「' + task.title + '」的' + label,
+      dataset: { taskId: task.id, inlineField: field, value },
+    };
+  }
+
   function dateColumn(id, text, hideForMilestone) {
     return {
       id, type: 'column', field: id === 'start' ? 'startDate' : 'endDate', text, width: 88, minWidth: 84,
       sortable: false, editor: false,
       renderer({ record }) {
-        if (hideForMilestone && lookup.get(record.id).type === 'milestone') return '';
+        const task = lookup.get(record.id);
+        if (hideForMilestone && task.type === 'milestone') return '';
         const stamp = getDates().get(record.id)[id];
-        return stamp === null ? '—' : dayKey(stamp);
+        if (stamp === null) return '—';
+        const date = displayDate(stamp);
+        return editable(task, id === 'start' ? 'move' : 'end', date, date, text);
       },
     };
   }
@@ -136,8 +157,10 @@ function columns(plan, lookup, getDates) {
     dateColumn('end', '完成日期', false),
     { id: 'effort', type: 'column', text: '投入', width: 54, minWidth: 44, align: 'right', sortable: false, editor: false,
       renderer({ record }) {
-        const value = lookup.get(record.id).effort;
-        return Number.isFinite(value) ? formatNumber.format(value / (plan.effortHoursPerDay * 3600)) : '—';
+        const value = getEfforts().get(record.id) / (plan.effortHoursPerDay * 3600);
+        if (!Number.isFinite(value)) return '—';
+        return editable(lookup.get(record.id), 'effort', formatNumber.format(value),
+          String(Number(value.toFixed(6))), '投入天数');
       } },
     { id: 'notes', type: 'column', text: '备注', width: 94, sortable: false, editor: false,
       renderer({ record }) {
@@ -150,44 +173,43 @@ function columns(plan, lookup, getDates) {
   ];
 }
 
-function preset(engine) {
+function preset(engine, level) {
   return {
     base: 'weekAndDay',
-    tickWidth: tickWidths[1],
-    displayDateFormat: 'YYYY-MM-DD',
-    shiftUnit: 'week',
+    tickWidth: level.width,
+    displayDateFormat: 'YYYY/MM/DD',
+    shiftUnit: level.unit === 'day' ? 'week' : level.unit,
     shiftIncrement: 1,
     timeResolution: { unit: 'day', increment: 1 },
-    headers: [
-      { unit: 'week', align: 'start', renderer(start, end, cell) {
-        cell.headerCellCls += ' schedule-week';
-        return '第 ' + isoWeek(start) + ' 周';
-      } },
-      { unit: 'day', renderer(start, end, cell) {
+    headers: [{
+      unit: level.unit,
+      align: 'center',
+      renderer(start, end, cell) {
         const key = chartDay(start);
+        const monthAndDay = key.slice(5).replace('-', '/');
+        if (level.unit === 'month') return key.slice(0, 7).replace('-', '/');
+        if (level.unit === 'week') {
+          cell.headerCellCls += ' week-first';
+          return monthAndDay;
+        }
+
         const day = start.getDay();
         const weekend = day === 0 || day === 6;
         if (weekend) cell.headerCellCls += ' calendar-weekend';
         if (day === 1) cell.headerCellCls += ' week-first';
         if (day === 6) cell.headerCellCls += ' weekend-first';
         const working = engine.calendar.intervals(dateStamp(key)).length > 0;
-        let flag = '';
-        if (weekend) {
-          flag = '静音';
-        } else if (!working) {
-          flag = '停工';
-          cell.headerCellCls += ' calendar-exception-rest';
-        }
-        const detail = weekend ? '静音施工' + (working ? '' : '，原计划休息') : flag;
+        if (!weekend && !working) cell.headerCellCls += ' calendar-exception-rest';
+        const detail = weekend ? (working ? '' : '原计划休息') : (working ? '' : '停工');
         return '<span class="calendar-date" data-date="' + key + '" data-working="' + working +
-          '" title="' + detail + '">' + key.slice(5) + ' ' + weekdays[day] +
-          (flag ? '<span class="calendar-flag">' + flag + '</span>' : '') + '</span>';
-      } },
-    ],
+          '" title="' + detail + '"><span>' + monthAndDay + '</span><span>周' +
+          weekdays[day] + '</span></span>';
+      },
+    }],
   };
 }
 
-function label(task, span, width, path, renderData) {
+function label(task, span, width, path, renderData, engine) {
   const milestone = task.type === 'milestone';
   const group = task.type === 'group';
   const narrow = width < Math.min(320, task.title.length * 13 + 16);
@@ -195,8 +217,15 @@ function label(task, span, width, path, renderData) {
   renderData.wrapperCls['path-task'] = path.has(task.id);
   renderData.wrapperCls['narrow-task'] = !milestone && narrow;
   renderData.wrapperCls['milestone-task'] = milestone;
-  const start = dayKey(span.start);
-  const end = dayKey(span.end);
+  const start = displayDate(span.start);
+  const end = displayDate(span.end);
+  function resize(field) {
+    return {
+      tag: 'span', className: 'bar-resize resize-' + field,
+      title: field === 'start' ? '拖动调整开始日期' : '拖动调整完成日期',
+      dataset: { taskId: task.id, resizeField: field },
+    };
+  }
   return {
     tag: 'span', className: 'task-caption',
     title: task.title + '  ' + (milestone ? end : start + ' — ' + end),
@@ -204,17 +233,20 @@ function label(task, span, width, path, renderData) {
       ...(milestone ? [] : [{ tag: 'span', className: 'bar-date bar-start', text: start }]),
       { tag: 'strong', className: 'task-name', text: task.title },
       { tag: 'span', className: 'bar-date bar-end', text: end },
+      ...(canAdjust(engine, task, 'start') ? [resize('start')] : []),
+      ...(canAdjust(engine, task, 'end') ? [resize('end')] : []),
     ],
   };
 }
 
-export async function mountChart(container, plan, engine, initialDates, initialTarget, onSelectTask) {
+export async function mountChart(container, plan, engine, initialDates, initialTarget, onEdit) {
   LocaleManager.applyLocale('ZhCn');
   let dates = initialDates;
   let target = initialTarget;
   let highlighted = engine.critical(target, dates);
-  let zoom = 1;
-  const tableColumns = columns(plan, engine.byId, () => dates);
+  let zoom = 3;
+  let efforts = effortTotals(plan, engine, dates);
+  const tableColumns = columns(plan, engine, () => dates, () => efforts);
   const preferredWidth = tableColumns.reduce((sum, column) => sum + column.width, 0);
   let chosenWidth;
   function bounds() {
@@ -247,17 +279,16 @@ export async function mountChart(container, plan, engine, initialDates, initialT
     id: edge.id, fromTask: edge.from, toTask: edge.to, type: DEPENDENCY_TYPES[edge.kind],
     readOnly: true,
   }));
-  const shortDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeZone: 'Asia/Shanghai' });
   const gantt = new Gantt({
     appendTo: container,
     readOnly: true,
-    rowHeight: 40,
+    rowHeight: 38,
     barMargin: 11,
     weekStartDay: 1,
     startDate: weekBoundary(chartDate(plan.start), -1),
     endDate: weekBoundary(chartDate(plan.end), 2),
     columns: tableColumns,
-    viewPreset: preset(engine),
+    viewPreset: preset(engine, zoomLevels[zoom]),
     subGridConfigs: {
       locked: { width: tableWidth(), minWidth: bounds()[0], maxWidth: bounds()[1], resizable: true },
       normal: { flex: 1 },
@@ -275,12 +306,10 @@ export async function mountChart(container, plan, engine, initialDates, initialT
     project: { startDate: chartDate(plan.start), tasks: tasks(null, new Map()), dependencies },
     taskRenderer({ taskRecord, renderData }) {
       return label(engine.byId.get(taskRecord.id), dates.get(taskRecord.id), renderData.width,
-        highlighted.tasks, renderData);
+        highlighted.tasks, renderData, engine);
     },
     listeners: {
       splitterDragEnd({ subGrid }) { chosenWidth = subGrid.width; },
-      taskClick({ taskRecord }) { onSelectTask(taskRecord.id); },
-      cellClick({ record }) { if (record) onSelectTask(record.id); },
     },
   });
   await gantt.project.commitAsync();
@@ -310,9 +339,13 @@ export async function mountChart(container, plan, engine, initialDates, initialT
     const canvas = gantt.foregroundCanvas;
     if (!canvas) return;
     const size = gantt.timeAxisViewModel.tickSize;
-    canvas.classList.add('week-bands');
-    canvas.style.setProperty('--weekend-offset', size * 5 + 'px');
-    canvas.style.setProperty('--week-span', size * 7 + 'px');
+    const unit = zoomLevels[zoom].unit;
+    const dayWidth = unit === 'week' ? size / 7 : size;
+    canvas.classList.toggle('week-bands', unit !== 'month');
+    canvas.style.setProperty('--weekend-offset', dayWidth * 5 + 'px');
+    canvas.style.setProperty('--week-span', dayWidth * 7 + 'px');
+    const weekday = gantt.timeAxis.startDate.getDay();
+    canvas.style.backgroundPositionX = -dayWidth * ((weekday + 6) % 7) + 'px';
   }
 
   gantt.timeAxisViewModel.on('update', repaintBands);
@@ -345,6 +378,8 @@ export async function mountChart(container, plan, engine, initialDates, initialT
   }).observe(container);
 
   attachNotes(container, locked.element, engine.byId);
+  attachInlineEditing(container, onEdit);
+  attachBarResize(container, gantt, () => dates, onEdit);
 
   async function render(updated, newTarget) {
     const prior = dates;
@@ -352,6 +387,7 @@ export async function mountChart(container, plan, engine, initialDates, initialT
     target = newTarget;
     highlighted = engine.critical(target, dates);
     if (prior !== dates) {
+      efforts = effortTotals(plan, engine, dates);
       const horizontal = gantt.timeAxisSubGrid.scrollable.x;
       const vertical = gantt.scrollable.y;
       const expanded = new Map(plan.tasks.filter(task => task.type === 'group').map(task => [
@@ -372,16 +408,26 @@ export async function mountChart(container, plan, engine, initialDates, initialT
     gantt.features.dependencies?.draw();
   }
 
-  function zoomBy(delta) {
-    const next = Math.max(0, Math.min(tickWidths.length - 1, zoom + delta));
+  async function zoomBy(delta) {
+    const next = Math.max(0, Math.min(zoomLevels.length - 1, zoom + delta));
     if (next === zoom) return;
-    const current = gantt.timeAxisSubGrid.scrollable.x;
-    const ratio = tickWidths[next] / tickWidths[zoom];
-    gantt.timeAxisViewModel.setTickSize(tickWidths[next]);
-    gantt.timeAxisSubGrid.scrollable.x = current * ratio;
+    const region = gantt.timeAxisSubGrid;
+    const model = gantt.timeAxisViewModel;
+    const centerOffset = region.element.clientWidth / 2;
+    const anchor = model.getDateFromPosition(region.scrollable.x + centerOffset, null, true);
+    const level = zoomLevels[next];
+    const sameUnit = level.unit === zoomLevels[zoom].unit;
     zoom = next;
+    if (sameUnit) model.setTickSize(level.width);
+    else gantt.viewPreset = preset(engine, level);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (anchor) {
+      const position = gantt.timeAxisViewModel.getPositionFromDate(anchor);
+      if (position >= 0) region.scrollable.x = Math.max(0, position - centerOffset);
+    }
     repaintBands();
   }
+
   function reveal(id) {
     const span = dates.get(id);
     if (span?.start != null) {
@@ -391,11 +437,14 @@ export async function mountChart(container, plan, engine, initialDates, initialT
   }
   return {
     render, zoomBy, reveal,
+    zoomState: () => ({
+      name: zoomLevels[zoom].name, canShrink: zoom > 0, canEnlarge: zoom < zoomLevels.length - 1,
+    }),
     today() {
       const now = chartDate(Date.now());
       if (now < gantt.startDate || now > gantt.endDate) {
         const button = select('#today');
-        button.title = '今天（' + shortDate.format(Date.now()) + '）在当前时间轴之外';
+        button.title = '今天（' + displayDate(Date.now()) + '）在当前时间轴之外';
         return;
       }
       gantt.scrollToDate(now, { block: 'center', animate: false });

@@ -2,6 +2,10 @@
 
 浏览器查看器使用 Bryntum Gantt Community，部署在 GitHub Pages。[打开施工计划](https://eyaeya.github.io/guanggu-renovation-gantt/)
 
+## 在网页上试排
+
+点击左侧可调整的日期或投入，输入新值后按 Enter。修改开始日期会移动任务并保留工期，修改完成日期会保留开始日期。也可拖动右侧甘特条任一端，另一端保持原位置。点击「恢复原计划」可清除当前标签页的试排。
+
 ## 更新线上计划
 
 在 Mac 的 OmniPlan 里选中「光谷润府施工计划」窗口，在本仓库执行：

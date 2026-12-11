@@ -28,14 +28,6 @@ export function chartDay(date) {
     .map((value, index) => String(value).padStart(index === 0 ? 4 : 2, '0')).join('-');
 }
 
-export function isoWeek(date) {
-  const thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const weekday = thursday.getUTCDay() || 7;
-  thursday.setUTCDate(thursday.getUTCDate() + 4 - weekday);
-  const januaryFirst = Date.UTC(thursday.getUTCFullYear(), 0, 1);
-  return Math.ceil(((thursday - januaryFirst) / DAY + 1) / 7);
-}
-
 export function workCalendar({ weekly, overrides }) {
   function intervals(midnight) {
     const weekday = new Date(midnight + SHANGHAI_OFFSET).getUTCDay();
