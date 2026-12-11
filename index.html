@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <link rel="icon" href="data:,">
+    <title>光谷润府施工计划</title>
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <main id="gate" class="gate">
+      <form id="unlock" class="gate-panel">
+        <svg class="gate-mark" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+          <path d="M5 8h30M5 20h30M5 32h30M12 4v32M27 4v32" fill="none" stroke="currentColor" opacity=".3"/>
+          <path d="M7 12h12m-6 8h16m-6 8h10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <h1>光谷润府施工计划</h1>
+        <label for="password">查看密码</label>
+        <input id="password" type="password" inputmode="numeric" autocomplete="current-password" required autofocus>
+        <button id="unlock-button" class="primary" type="submit">查看计划</button>
+        <p class="feedback" id="gate-error" role="alert"></p>
+      </form>
+    </main>
+    <main id="viewer" class="viewer" hidden>
+      <header class="masthead">
+        <div>
+          <h1>光谷润府施工计划</h1>
+          <p id="plan-meta" class="plan-meta"></p>
+        </div>
+        <button id="simulation-toggle" type="button" class="primary" aria-expanded="false" aria-controls="simulation">试排</button>
+      </header>
+      <section class="schedule" aria-label="施工甘特图">
+        <div class="toolbar">
+          <div class="path-picker">
+            <label for="critical-target"><span class="path-sample" aria-hidden="true"></span>关键路径</label>
+            <select id="critical-target"></select>
+          </div>
+          <div class="chart-controls">
+            <div class="calendar-legend">
+              <span><i class="swatch weekend-swatch"></i>周末</span>
+              <span><i class="swatch overtime-swatch"></i>加班</span>
+              <span><i class="swatch timeoff-swatch"></i>停工</span>
+            </div>
+            <div class="control-group" aria-label="时间轴缩放">
+              <button type="button" id="zoom-out" aria-label="缩小时间轴" title="缩小时间轴">−</button>
+              <button type="button" id="zoom-in" aria-label="放大时间轴" title="放大时间轴">+</button>
+            </div>
+            <button type="button" id="today">今天</button>
+          </div>
+        </div>
+        <section id="simulation" class="simulation" aria-label="临时试排" hidden>
+          <form id="simulation-form">
+            <label class="task-selector">任务<select id="simulation-task" required></select></label>
+            <label><span id="simulation-day-label">开始日期</span><input type="date" id="simulation-day"></label>
+            <label id="simulation-duration-field">工期（天）<input type="number" id="simulation-duration" inputmode="decimal" min="0.001" step="any"></label>
+            <div class="simulation-actions">
+              <button type="submit" class="primary" id="apply-edit">应用试排</button>
+              <button type="button" id="reset">恢复原计划</button>
+            </div>
+          </form>
+          <p id="simulation-status" class="simulation-status" role="status" aria-live="polite"></p>
+        </section>
+        <div id="gantt"></div>
+      </section>
+    </main>
+    <dialog id="note-dialog">
+      <h2 id="note-title"></h2>
+      <p id="note-text"></p>
+      <form method="dialog"><button class="primary">关闭</button></form>
+    </dialog>
+  </body>
+</html>
