@@ -95,6 +95,7 @@ input, select { min-width: 0; padding: 4px 8px; }
 #gantt .b-grid-splitter:focus-visible { outline: 2px solid #247b77; outline-offset: -1px; }
 #gantt > .b-gantt { height: 100%; }
 #gantt .b-grid-header-text, #gantt .b-grid-cell { font-size: 12px; }
+#gantt .b-grid-header[data-column-id="effort"] { --b-grid-header-padding: 6px; }
 #gantt .b-grid-cell { font-variant-numeric: tabular-nums; }
 #gantt .b-grid-cell[data-column-id="title"],
 #gantt .b-grid-cell[data-column-id="start"],
