@@ -8,6 +8,19 @@ const get = id => document.getElementById(id);
 const input = get('password');
 const unlockButton = get('unlock-button');
 const gateError = get('gate-error');
+const gateRefresh = get('gate-refresh');
+
+class LoadFailure extends Error {}
+
+async function loadEnvelope() {
+  try {
+    const response = await fetch(new URL('plan.encrypted.json', location.href), { cache: 'no-store' });
+    if (!response.ok) throw new Error('Plan response status ' + response.status);
+    return await response.json();
+  } catch (cause) {
+    throw new LoadFailure('施工计划暂时加载失败。', { cause });
+  }
+}
 
 function storage() {
   try {
@@ -60,11 +73,17 @@ async function showPlan(plan, envelope) {
     status.classList.toggle('is-error', error);
   }
 
+  let mountChart;
+  try {
+    ({ mountChart } = await import('./chart.js'));
+  } catch (cause) {
+    throw new LoadFailure('密码已验证，甘特图组件暂时加载失败。', { cause });
+  }
+
   viewer.hidden = false;
   gate.hidden = true;
   let chart;
   try {
-    const { mountChart } = await import('./chart.js');
     chart = await mountChart(get('gantt'), plan, engine, dates, target, editTask);
   } catch (error) {
     viewer.hidden = true;
@@ -156,29 +175,43 @@ async function showPlan(plan, envelope) {
   });
 }
 
+gateRefresh.addEventListener('click', () => {
+  // A new page URL fetches the latest entry point after a Pages deployment.
+  const url = new URL(location.href);
+  url.searchParams.set('refresh', Date.now().toString());
+  location.replace(url);
+});
+
 get('unlock').addEventListener('submit', async event => {
   event.preventDefault();
   if (unlockButton.disabled) return;
   unlockButton.disabled = true;
+  unlockButton.textContent = '正在打开…';
   gateError.textContent = '';
+  gateRefresh.hidden = true;
   try {
-    const response = await fetch(new URL('plan.encrypted.json', location.href), { cache: 'no-store' });
-    if (!response.ok) throw new Error('暂时无法加载计划，请稍后重试。');
-    const envelope = await response.json();
+    const envelope = await loadEnvelope();
     let plan;
     try {
       plan = validateSnapshot(await unseal(envelope, input.value));
     } catch (error) {
-      if (error.name === 'OperationError') throw new Error('密码不正确，请重试。');
-      throw error;
+      if (error.name !== 'OperationError') throw error;
+      gateError.textContent = '密码不正确，请重试。';
+      input.focus();
+      input.select();
+      return;
     }
     await showPlan(plan, envelope);
     input.value = '';
   } catch (error) {
-    gateError.textContent = error.message || '暂时无法打开计划，请稍后重试。';
-    input.focus();
-    input.select();
+    console.error(error);
+    gateError.textContent = error instanceof LoadFailure
+      ? error.message + '请先刷新页面。如果仍打不开，可以切换网络，或开启网络代理后再试。'
+      : '暂时无法打开施工计划，请刷新页面后重试。';
+    gateRefresh.hidden = false;
+    gateRefresh.focus();
   } finally {
     unlockButton.disabled = false;
+    unlockButton.textContent = '查看计划';
   }
 });
