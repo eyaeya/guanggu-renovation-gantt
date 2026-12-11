@@ -71,7 +71,6 @@ input, select { min-width: 0; padding: 4px 8px; }
 .calendar-legend { gap: 12px; margin-right: 6px; }
 .swatch, .path-sample { width: 12px; height: 10px; display: inline-block; border: 1px solid #c8d2db; }
 .weekend-swatch { background: var(--weekend); }
-.overtime-swatch { background: #c6e4d9; border-color: #aad0c3; }
 .timeoff-swatch { background: #f8e5c9; border-color: #e3c499; }
 .path-sample { height: 3px; border: 0; background: var(--critical); }
 .control-group { gap: 0; }
@@ -86,11 +85,22 @@ input, select { min-width: 0; padding: 4px 8px; }
 #simulation-duration { width: 90px; }
 .simulation-status { margin-top: 5px; font-size: 12px; color: #335f55; }
 .simulation-status.is-error { color: #9e332e; }
-#gantt { min-height: 0; flex: 1; border-top: 1px solid var(--line); }
+#gantt {
+  min-height: 0; flex: 1; border-top: 1px solid var(--line);
+  --b-region-resize-splitter-width: 5px;
+  --b-region-resize-splitter-width-hover: 12px;
+  --b-region-resize-splitter-color: #c8d6d7;
+  --b-region-resize-splitter-hover-color: #4a8079;
+}
+#gantt .b-grid-splitter:focus-visible { outline: 2px solid #247b77; outline-offset: -1px; }
 #gantt > .b-gantt { height: 100%; }
 #gantt .b-grid-header-text, #gantt .b-grid-cell { font-size: 12px; }
 #gantt .b-grid-cell { font-variant-numeric: tabular-nums; }
-#gantt .b-grid-cell[data-column="notes"] { overflow: hidden; }
+#gantt .b-grid-cell[data-column-id="title"],
+#gantt .b-grid-cell[data-column-id="start"],
+#gantt .b-grid-cell[data-column-id="end"] { white-space: nowrap; }
+#gantt .b-grid-cell:is([data-column-id="start"], [data-column-id="end"]) { padding-inline: 6px; }
+#gantt .b-grid-cell[data-column-id="notes"] { overflow: hidden; }
 #gantt .note-cell {
   font-size: 12px; color: #245e55; border: 0; padding: 2px 0; min-height: 25px;
   background: transparent; text-align: left; text-overflow: ellipsis; overflow: hidden; width: 100%;
@@ -102,7 +112,7 @@ input, select { min-width: 0; padding: 4px 8px; }
 #gantt .weekend-first { border-inline-start: 1px solid #bcc9d0; }
 #gantt .calendar-date { display: block; font-size: 12px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 #gantt .calendar-flag {
-  display: table; color: #205747; background: #cee7dc; margin: 1px auto 0;
+  display: table; color: #405468; background: #dae2ec; margin: 1px auto 0;
   padding: 0 3px; font-size: 10px; border-radius: 2px;
 }
 #gantt .calendar-exception-rest .calendar-flag { color: #784d25; background: #f8e5c9; }
@@ -113,7 +123,7 @@ input, select { min-width: 0; padding: 4px 8px; }
 }
 #gantt .b-gantt-task, #gantt .b-gantt-task-content { overflow: visible; }
 #gantt .schedule-task { background: #c9e6dd; color: #24463e; border: 1px solid #71a497; }
-#gantt .schedule-group { clip-path: none; background: #365d70; border: 1px solid #294e62; color: #fff; }
+#gantt .schedule-group { clip-path: none; border-shape: none; background: #365d70; border: 1px solid #294e62; color: #fff; }
 #gantt .b-gantt-task-wrap.path-task .schedule-task { background: #f0c6bd; border-color: var(--critical); color: #632c26; }
 #gantt .b-gantt-task-wrap.path-task .schedule-group { background: #a74d45; border-color: var(--critical); color: #fff; }
 #gantt .schedule-milestone::before { background: #365d70; border-color: #294e62; }
@@ -132,18 +142,22 @@ input, select { min-width: 0; padding: 4px 8px; }
 #gantt .bar-date { position: absolute; top: 50%; margin-top: -6px; width: max-content; color: #455c64; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #gantt .bar-start { right: calc(100% + 5px); }
 #gantt .bar-end { left: calc(100% + 5px); }
-#gantt .narrow-task .bar-date { top: calc(100% + 6px); margin: 0; }
+#gantt .narrow-task .bar-date { top: 100%; margin: 0; font-size: 10px; }
 #gantt .narrow-task .bar-start { right: calc(100% + 2px); }
 #gantt .narrow-task .bar-end { left: calc(100% + 2px); }
 #gantt .milestone-task .task-name { left: 16px; top: 50%; transform: translateY(-50%); max-width: 280px; color: #244759; }
-#gantt .milestone-task .bar-end { left: 16px; top: calc(100% + 1px); margin-top: 0; }
+#gantt .milestone-task .bar-end { left: 16px; top: 100%; margin-top: 0; font-size: 10px; }
 #gantt .milestone-task.path-task .task-name { color: #803c35; }
 #gantt .b-sch-dependency.path-edge { --b-dependency-color: var(--critical); stroke: var(--critical); stroke-width: 2.3; }
 #gantt .b-sch-dependency.path-edge:is(:hover, .b-hover) { stroke-width: 2.8; }
-#note-dialog { max-width: min(92vw, 520px); padding: 24px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); }
-#note-dialog::backdrop { background: #1a302e55; }
-#note-dialog h2 { font-size: 19px; margin-bottom: 10px; }
-#note-dialog p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-bottom: 16px; }
+#note-popover {
+  position: fixed; z-index: 1000; width: min(380px, calc(100vw - 16px)); max-height: min(370px, 70vh);
+  overflow: auto; padding: 12px 14px; background: #fffffe; color: var(--ink);
+  border: 1px solid #afc6c0; border-inline-start: 3px solid var(--green); border-radius: 5px;
+  box-shadow: 0 5px 22px #263f3838; font-size: 13px; line-height: 1.5;
+}
+#note-title { display: block; margin-bottom: 5px; color: var(--green); }
+#note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .viewer { gap: 9px; padding: 10px 8px; }
   .toolbar { padding: 6px; }

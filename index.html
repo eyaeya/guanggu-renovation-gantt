@@ -38,8 +38,7 @@
           </div>
           <div class="chart-controls">
             <div class="calendar-legend">
-              <span><i class="swatch weekend-swatch"></i>周末</span>
-              <span><i class="swatch overtime-swatch"></i>加班</span>
+              <span><i class="swatch weekend-swatch"></i>周末静音施工</span>
               <span><i class="swatch timeoff-swatch"></i>停工</span>
             </div>
             <div class="control-group" aria-label="时间轴缩放">
@@ -64,10 +63,9 @@
         <div id="gantt"></div>
       </section>
     </main>
-    <dialog id="note-dialog">
-      <h2 id="note-title"></h2>
+    <aside id="note-popover" role="tooltip" hidden>
+      <strong id="note-title"></strong>
       <p id="note-text"></p>
-      <form method="dialog"><button class="primary">关闭</button></form>
-    </dialog>
+    </aside>
   </body>
 </html>
